@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>南京长江序健身空间 · 交互式空间导览</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./three.module.js",
+        "three/addons/controls/OrbitControls.js": "./OrbitControls.js",
+        "three/addons/loaders/GLTFLoader.js": "./GLTFLoader.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 加载遮罩 -->
+  <div id="loading-screen">
+    <div class="loader-brand">NANJING CHANGJIANG XU · FITNESS &amp; WELLNESS CENTER</div>
+    <div class="loader-title">南京长江序健身空间 · 交互导览原型</div>
+    <div class="loader-bar-wrap"><div id="loader-bar"></div></div>
+    <div id="loader-text">正在载入建筑形式与室内分层模型…</div>
+  </div>
+
+  <!-- Three.js 主舞台 -->
+  <canvas id="webgl-canvas"></canvas>
+
+  <!-- 2D SVG 指引线覆盖层（爆炸分析引导线 + 平面视线扇区） -->
+  <svg id="overlay-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+
+  <!-- 3D 投影热点 & 爆炸文字标注覆盖层 -->
+  <div id="hotspot-layer"></div>
+  <div id="explode-callout-layer"></div>
+
+  <!-- 顶部导航栏 -->
+  <header class="top-bar">
+    <div class="brand">
+      <div class="brand-mark">CX</div>
+      <div class="brand-info">
+        <div class="brand-cn">南京长江序 · 健身及康养中心</div>
+        <div class="brand-en">LV B1 INTERIOR DESIGN · ANYSCALE INTERACTIVE SHOWCASE</div>
+      </div>
+    </div>
+
+    <nav class="mode-switcher" aria-label="视图模式">
+      <button class="mode-btn active" data-mode="site">
+        <span class="step-num">01</span>
+        <span class="step-label">建筑区位与范围</span>
+      </button>
+      <button class="mode-btn" data-mode="explode">
+        <span class="step-num">02</span>
+        <span class="step-label">四层爆炸分析</span>
+      </button>
+      <button class="mode-btn" data-mode="plan">
+        <span class="step-num">03</span>
+        <span class="step-label">平面顶视索引</span>
+      </button>
+      <button class="mode-btn" data-mode="interior">
+        <span class="step-num">04</span>
+        <span class="step-label">室内 360° / 效果图</span>
+      </button>
+    </nav>
+
+    <div class="top-actions">
+      <button id="btn-calib-toggle" class="ghost-btn calib-trigger" title="打开手工视角/位置对齐校准面板">手工对齐校准</button>
+      <button id="btn-reset-cam" class="ghost-btn" title="重置当前视角">重置视角</button>
+    </div>
+  </header>
+
+  <!-- 左侧：阶段 01 建筑区位与范围 -->
+  <aside class="left-panel" id="panel-site">
+    <div class="card-eyebrow">STAGE 01 · ARCHITECTURAL CONTEXT</div>
+    <h2>建筑区位与设计范围</h2>
+    <p class="card-desc">
+      提取自项目建筑模型，完整呈现<strong>沿街景观门廊、下沉二进院会所裙房、半透明玻璃幕墙及周边高层塔楼</strong>的建筑形式。
+      画面中<strong>高亮橙红框线体块</strong>清晰标示了本案 LV B1 健身及康养中心的室内设计红线范围（紧邻下沉庭院，东北角含 9m 挑高球馆）。
+    </p>
+    <div class="toggle-row">
+      <button class="mini-btn active" id="btn-toggle-towers">塔楼体块：显</button>
+      <button class="mini-btn active" id="btn-toggle-xray">非设计区：轻透</button>
+      <button class="mini-btn active" id="btn-toggle-orbit">自动环绕：开</button>
+    </div>
+    <div class="meta-grid">
+      <div class="meta-item">
+        <span class="meta-k">所处位置</span>
+        <span class="meta-v">二进院会所 LV B1</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-k">平面跨度</span>
+        <span class="meta-v">约 50m × 52m</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-k">球馆净高</span>
+        <span class="meta-v">8.5m – 9.0m 挑高</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-k">界面关系</span>
+        <span class="meta-v">全通透玻璃幕墙借景</span>
+      </div>
+    </div>
+    <div class="calib-btn-row" style="margin-top:4px;">
+      <button class="mini-btn" id="btn-site-calib-shortcut">⚙ 手动对齐建筑与室内位置</button>
+    </div>
+    <button class="primary-cta" id="cta-enter-gym">
+      进入设计范围 · 展开四层空间爆炸分析 →
+    </button>
+  </aside>
+
+  <!-- 左侧：阶段 02 四层爆炸分析 -->
+  <aside class="left-panel hidden" id="panel-explode">
+    <div class="card-eyebrow">STAGE 02 · EXPLODED AXONOMETRIC</div>
+    <h2>空间四层爆炸分析</h2>
+    <p class="card-desc">
+      按<strong>天花造型 → 灯具形式 → 墙体与固定家具 → 地面材质与活动家具</strong>大尺度拉开，保留了 SU 中的<strong>镂空金属网天花、室内玻璃隔断与外立面玻璃幕墙</strong>的透明质感；右侧 3D 空间同步跟随指引线与文字标注。
+    </p>
+
+    <div class="slider-block">
+      <div class="slider-head">
+        <span>爆炸拉伸间距</span>
+        <strong id="explode-val">100%</strong>
+      </div>
+      <input type="range" id="explode-slider" min="0" max="100" value="100" />
+      <div class="slider-quick">
+        <button class="mini-btn" id="btn-collapse">一键合拢</button>
+        <button class="mini-btn active" id="btn-explode-full">一键炸开</button>
+        <button class="mini-btn" id="btn-solo-clear">全部显示</button>
+      </div>
+    </div>
+
+    <div class="layer-list" id="layer-list">
+      <div class="layer-card" data-layer="layer_01_ceiling">
+        <div class="layer-swatch" style="background:#d9c8b4;"></div>
+        <div class="layer-info">
+          <div class="layer-title">01 天花造型</div>
+          <div class="layer-sub">暖色/蓝色镂空金属网天花（半透明网孔）、折线木饰面吊顶</div>
+        </div>
+        <div class="layer-ctrls">
+          <button class="pill-btn solo-btn" title="仅显示此层">独显</button>
+          <button class="eye-btn on" title="显示/隐藏">显</button>
+        </div>
+      </div>
+
+      <div class="layer-card" data-layer="layer_02_lighting">
+        <div class="layer-swatch" style="background:#ffcf70;"></div>
+        <div class="layer-info">
+          <div class="layer-title">02 灯具形式</div>
+          <div class="layer-sub">球馆防眩光线性灯带、阵列发光灯膜、暗藏洗墙灯槽与射灯</div>
+        </div>
+        <div class="layer-ctrls">
+          <button class="pill-btn solo-btn" title="仅显示此层">独显</button>
+          <button class="eye-btn on" title="显示/隐藏">显</button>
+        </div>
+      </div>
+
+      <div class="layer-card" data-layer="layer_03_walls_fixed">
+        <div class="layer-swatch" style="background:#7fb8d8;"></div>
+        <div class="layer-info">
+          <div class="layer-title">03 墙体 &amp; 固定家具</div>
+          <div class="layer-sub">透明玻璃隔断与外立面幕墙、木饰面墙板、能量吧台与更衣柜</div>
+        </div>
+        <div class="layer-ctrls">
+          <button class="pill-btn solo-btn" title="仅显示此层">独显</button>
+          <button class="eye-btn on" title="显示/隐藏">显</button>
+        </div>
+      </div>
+
+      <div class="layer-card" data-layer="layer_04_floor_furniture">
+        <div class="layer-swatch" style="background:#d96b43;"></div>
+        <div class="layer-info">
+          <div class="layer-title">04 地面材质 &amp; 活动家具</div>
+          <div class="layer-sub">水磨石/运动地胶/木地板材质分区、训练器械、模块沙发与球场</div>
+        </div>
+        <div class="layer-ctrls">
+          <button class="pill-btn solo-btn" title="仅显示此层">独显</button>
+          <button class="eye-btn on" title="显示/隐藏">显</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="primary-cta" id="cta-to-plan">
+      切换至平面顶视图 · 按视角点选空间 →
+    </button>
+  </aside>
+
+  <!-- 左侧：阶段 03 平面顶视索引 -->
+  <aside class="left-panel hidden" id="panel-plan">
+    <div class="card-eyebrow">STAGE 03 · TOP PLAN CAMERA INDEX</div>
+    <h2>平面顶视图 · 视角索引</h2>
+    <p class="card-desc">
+      每个点位严格对应项目 SU 相机坐标与拍摄朝向（<strong>箭头方向即效果图视线方向</strong>）。点击平面上的视角点位或下方清单，相机将沿对应视线俯冲入室，丝滑衔接你的高清效果图。
+    </p>
+
+    <div class="space-list" id="space-list"></div>
+
+    <div class="plan-note">
+      已同步载入全部核心空间的 <strong>Enscape 高清效果图</strong>；后续只需替换为 2:1 等距柱状全景图即可无缝升级 360° 环视。
+    </div>
+  </aside>
+
+  <!-- 阶段 04：室内 360° 全景 / 效果图沉浸预览（透明叠加在 3D 舞台之上，实现“给模型上色”般慢速渐变衔接） -->
+  <div id="interior-viewer" class="interior-viewer hidden">
+    <div id="pano-stage" class="pano-stage">
+      <div id="pano-360-wrap" class="pano-360-wrap hidden"></div>
+      <div id="render-frame-wrap" class="render-frame-wrap">
+        <img id="iv-image" src="" alt="室内效果图预览" draggable="false" />
+      </div>
+      <div class="pano-vignette"></div>
+    </div>
+
+    <div class="interior-hud-bottom">
+      <div class="interior-title-block">
+        <div class="interior-tag" id="iv-tag">LV B1 · RENDERING PREVIEW</div>
+        <h2 id="iv-title">空间名称</h2>
+        <p id="iv-desc">空间材质与设计说明</p>
+      </div>
+
+      <div class="interior-controls">
+        <div class="mode-badge" id="iv-mode-badge">高清效果图沉浸视图 · 滚轮缩放细节 · 按住拖拽平移</div>
+        <div id="iv-sub-switch" class="sub-switch hidden"></div>
+        <div class="interior-btn-row">
+          <button class="ghost-btn" id="btn-prev-space">← 上一视角</button>
+          <button class="ghost-btn" id="btn-next-space">下一视角 →</button>
+          <button class="primary-cta compact" id="btn-back-plan">↑ 拉升返回顶视图</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 手工对齐校准浮窗（支持 3D 与 360°/效果图半透叠图手工校准，以及建筑与室内相对位置校准，并直连本地端口保存） -->
+  <aside id="calib-panel" class="calib-panel hidden">
+    <div class="calib-head">
+      <div>
+        <div class="card-eyebrow">LIVE CALIBRATION · LOCAL PORT</div>
+        <h3 id="calib-title">手工视角对齐校准</h3>
+      </div>
+      <button id="btn-calib-close" class="mini-btn">关闭</button>
+    </div>
+
+    <!-- 室内视角叠图校准区 -->
+    <div id="calib-interior-body" class="calib-body">
+      <div class="calib-tip">
+        鼠标可直接拖拽旋转 3D 底层视角；按 <strong>W/A/S/D</strong> 前后左右平移，<strong>Q/E</strong> 调节眼高（按住 Shift 精细微调）。
+      </div>
+
+      <div class="calib-row">
+        <div class="calib-label"><span>渲染图叠图透明度（半透比对）</span><strong id="val-blend">50%</strong></div>
+        <input type="range" id="cal-blend" min="0" max="100" step="1" value="50" />
+      </div>
+
+      <div class="calib-row">
+        <div class="calib-label"><span>相机 X（左右）</span><strong id="val-px">0.00</strong></div>
+        <input type="range" id="cal-px" min="-25" max="25" step="0.02" value="-7.2" />
+      </div>
+      <div class="calib-row">
+        <div class="calib-label"><span>相机 Y（眼高）</span><strong id="val-py">1.50</strong></div>
+        <input type="range" id="cal-py" min="0.5" max="4.5" step="0.01" value="1.52" />
+      </div>
+      <div class="calib-row">
+        <div class="calib-label"><span>相机 Z（前后进退）</span><strong id="val-pz">0.00</strong></div>
+        <input type="range" id="cal-pz" min="-25" max="25" step="0.02" value="-1.1" />
+      </div>
+
+      <div class="calib-row">
+        <div class="calib-label"><span>镜头广角 FOV（3D &amp; 全景同步）</span><strong id="val-fov">64°</strong></div>
+        <input type="range" id="cal-fov" min="35" max="90" step="0.5" value="64" />
+      </div>
+
+      <div class="calib-row" id="cal-yaw-row">
+        <div class="calib-label"><span>360° 全景初始朝向微调</span><strong id="val-yaw">0.0°</strong></div>
+        <input type="range" id="cal-yaw" min="-180" max="180" step="0.2" value="0" />
+      </div>
+
+      <div class="calib-row">
+        <div class="calib-label"><span>快速切换待校准空间</span></div>
+        <select id="cal-space-select" class="calib-select"></select>
+      </div>
+      <div class="calib-btn-row">
+        <button class="mini-btn" id="btn-calib-test">▶ 测试上色渐变</button>
+        <button class="mini-btn" id="btn-calib-copy">复制参数</button>
+      </div>
+    </div>
+
+    <!-- 建筑与室内相对位置校准区（支持大范围粗调 + 0.1m 精调 + 比例/旋转 + 实时数字输入） -->
+    <div id="calib-site-body" class="calib-body hidden">
+      <div class="calib-tip">
+        自由调整<strong>建筑外壳</strong>相对于<strong>室内 LV B1 模型</strong>的精确 X/Y/Z 偏移、旋转角度与比例；调准后点击保存即刻永久写入 <code>calibration.json</code>。
+      </div>
+      <div class="calib-row">
+        <div class="calib-label"><span>建筑偏移 X 左右 (m)</span><input type="number" id="num-ax" class="calib-num" step="0.5" value="0" /></div>
+        <input type="range" id="cal-ax" min="-160" max="160" step="0.2" value="0" />
+      </div>
+      <div class="calib-row">
+        <div class="calib-label"><span>建筑偏移 Y 标高 (m)</span><input type="number" id="num-ay" class="calib-num" step="0.2" value="0" /></div>
+        <input type="range" id="cal-ay" min="-40" max="40" step="0.1" value="0" />
+      </div>
+      <div class="calib-row">
+        <div class="calib-label"><span>建筑偏移 Z 前后 (m)</span><input type="number" id="num-az" class="calib-num" step="0.5" value="0" /></div>
+        <input type="range" id="cal-az" min="-160" max="160" step="0.2" value="0" />
+      </div>
+      <div class="calib-row">
+        <div class="calib-label"><span>建筑水平旋转 (°)</span><input type="number" id="num-arot" class="calib-num" step="0.5" value="0" /></div>
+        <input type="range" id="cal-arot" min="-180" max="180" step="0.5" value="0" />
+      </div>
+      <div class="calib-row">
+        <div class="calib-label"><span>建筑整体比例</span><input type="number" id="num-ascale" class="calib-num" step="0.01" value="1.00" /></div>
+        <input type="range" id="cal-ascale" min="0.5" max="1.8" step="0.01" value="1.00" />
+      </div>
+      <div class="calib-btn-row">
+        <button class="mini-btn" id="btn-arch-rot90">旋转 +90°</button>
+        <button class="mini-btn" id="btn-arch-reset">归零复位</button>
+      </div>
+    </div>
+
+    <div class="calib-footer">
+      <button class="primary-cta compact full" id="btn-calib-save">💾 保存对齐结果到 calibration.json</button>
+      <div id="calib-status" class="calib-status">保存后刷新自动生效，并同步回传给助手</div>
+    </div>
+  </aside>
+  <!-- 爆炸分析层级深度详情抽屉（点击任意爆炸层时展开：展示施工图材质表 / 灯具表 / 器械功能分组清单） -->
+  <aside id="layer-detail-drawer" class="layer-detail-drawer hidden">
+    <div class="ld-head">
+      <div>
+        <div class="card-eyebrow" id="ld-eyebrow">LAYER DETAIL · B1 DD SCHEDULE</div>
+        <h3 id="ld-title">层级详情</h3>
+      </div>
+      <button class="mini-btn" id="btn-ld-close">返回四层总览</button>
+    </div>
+    <p class="ld-summary" id="ld-summary"></p>
+    <div class="ld-tabs" id="ld-tabs"></div>
+    <div class="ld-content" id="ld-content"></div>
+  </aside>
+  <!-- 底部操作提示条 -->
+  <footer class="bottom-hint" id="bottom-hint">
+    左键拖拽旋转 · 右键平移 · 滚轮缩放 · 点击建筑红线或顶部标签切换阶段
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
